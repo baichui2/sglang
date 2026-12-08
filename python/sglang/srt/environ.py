@@ -2177,6 +2177,9 @@ class Envs:
     # Guards CUDA graph executable dedup via cudaGraphExecUpdate.
     SGLANG_ENABLE_CUDA_GRAPH_DEDUP = EnvBool(False)
     SGLANG_MEMORY_SAVER_CUDA_GRAPH = EnvBool(False)
+    # Digest all registered buffers and reachable plain device tensors across
+    # release/resume_memory_occupation(tags=["weights"]) and raise on corruption.
+    SGLANG_SLEEP_STATE_AUDIT = EnvBool(False)
     # Graph-input fill fast paths: skip the padding reset of an unpadded replay and copy
     # one dense integer dtype pair with a single foreach launch.
     SGLANG_OPT_CUDA_GRAPH_FILL_FAST_PATH = EnvBool(

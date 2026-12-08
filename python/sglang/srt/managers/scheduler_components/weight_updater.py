@@ -65,6 +65,10 @@ from sglang.srt.managers.scheduler_components.request_list import (
     ListKind,
     assert_empty,
 )
+from sglang.srt.managers.scheduler_components.sleep_static_state import (
+    export_static_state,
+    import_static_state,
+)
 from sglang.srt.model_executor.model_runner_components.weight_updater import (
     unwrap_local_serialized_tensors,
 )
@@ -562,12 +566,14 @@ class SchedulerWeightUpdaterManager:
             assert_weight_cache_inactive("resume_memory_occupation")
             self.memory_saver_adapter.resume(GPU_MEMORY_TYPE_WEIGHTS)
             control_request_barrier()
-            _import_static_state(
-                self.tp_worker.model_runner.model,
-                self.stashed_model_static_state,
-            )
-            del self.stashed_model_static_state
-            self.offload_tags.discard(GPU_MEMORY_TYPE_WEIGHTS)
+            try:
+                _import_static_state(
+                    self.tp_worker.model_runner.model,
+                    self.stashed_model_static_state,
+                )
+            finally:
+                self.stashed_model_static_state = None
+                self.offload_tags.discard(GPU_MEMORY_TYPE_WEIGHTS)
 
         if GPU_MEMORY_TYPE_KV_CACHE in tags:
             self.memory_saver_adapter.resume(GPU_MEMORY_TYPE_KV_CACHE)
@@ -657,15 +663,8 @@ def _is_later_dp_replica() -> bool:
 
 
 def _export_static_state(model):
-    return dict(
-        buffers=[
-            (name, buffer.detach().clone()) for name, buffer in model.named_buffers()
-        ]
-    )
+    return export_static_state(model)
 
 
 def _import_static_state(model, static_params):
-    with torch.inference_mode():
-        self_named_buffers = dict(model.named_buffers())
-        for name, tensor in static_params["buffers"]:
-            self_named_buffers[name][...] = tensor
+    import_static_state(model, static_params)
